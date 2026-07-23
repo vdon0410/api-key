@@ -1,21 +1,350 @@
-<!DOCTYPE html>
-<html>
-<body>
-  <input id="msg" placeholder="Nhập tin nhắn..." />
-  <button onclick="send()">Gửi</button>
-  <p id="result"></p>
+ <!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>KIỂM TRA API KEY ĐI THẰNG NGU</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Chakra+Petch:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #060a10;
+    --panel: #0d1420;
+    --panel-edge: #1c2a3a;
+    --cyan: #4df3ff;
+    --magenta: #ff3d81;
+    --green: #3bffa0;
+    --text: #c7e0ec;
+    --dim: #5c7889;
+  }
 
-  <script>
-    async function send() {
-      const message = document.getElementById('msg').value;
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Chakra Petch', sans-serif;
+    overflow-x: hidden;
+  }
+
+  body {
+    background-image:
+      linear-gradient(rgba(77,243,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(77,243,255,0.03) 1px, transparent 1px);
+    background-size: 28px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+
+  .terminal {
+    width: 100%;
+    max-width: 560px;
+    background: var(--panel);
+    border: 1px solid var(--panel-edge);
+    border-radius: 4px;
+    box-shadow: 0 0 0 1px rgba(77,243,255,0.06), 0 0 40px rgba(77,243,255,0.08), inset 0 0 60px rgba(77,243,255,0.02);
+    position: relative;
+  }
+
+  .terminal::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 4px;
+    padding: 1px;
+    background: linear-gradient(120deg, var(--cyan), transparent 30%, transparent 70%, var(--magenta));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    opacity: 0.5;
+    pointer-events: none;
+  }
+
+  .titlebar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--panel-edge);
+  }
+
+  .titlebar .name {
+    font-family: 'Orbitron', sans-serif;
+    font-weight: 900;
+    font-size: 15px;
+    letter-spacing: 3px;
+    color: var(--cyan);
+    text-shadow: 0 0 10px rgba(77,243,255,0.5);
+  }
+
+  .status-pill {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    padding: 5px 10px;
+    border-radius: 20px;
+    border: 1px solid var(--panel-edge);
+    background: rgba(255,255,255,0.02);
+  }
+
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--dim);
+    box-shadow: none;
+    transition: all 0.25s ease;
+  }
+
+  .status-pill.checking .dot {
+    background: #ffcc4d;
+    box-shadow: 0 0 8px #ffcc4d;
+    animation: pulse 0.9s infinite ease-in-out;
+  }
+  .status-pill.checking .label { color: #ffcc4d; }
+
+  .status-pill.online .dot {
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+  }
+  .status-pill.online .label { color: var(--green); }
+
+  .status-pill.offline .dot {
+    background: var(--magenta);
+    box-shadow: 0 0 8px var(--magenta);
+  }
+  .status-pill.offline .label { color: var(--magenta); }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  .log {
+    height: 340px;
+    overflow-y: auto;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .log::-webkit-scrollbar { width: 6px; }
+  .log::-webkit-scrollbar-thumb { background: var(--panel-edge); border-radius: 3px; }
+
+  .msg {
+    font-size: 14px;
+    line-height: 1.5;
+    padding: 10px 13px;
+    border-radius: 3px;
+    max-width: 85%;
+    animation: fadeIn 0.2s ease;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .msg.user {
+    align-self: flex-end;
+    background: rgba(77,243,255,0.08);
+    border: 1px solid rgba(77,243,255,0.25);
+    color: var(--text);
+  }
+
+  .msg.bot {
+    align-self: flex-start;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--panel-edge);
+  }
+
+  .msg.error {
+    align-self: flex-start;
+    background: rgba(255,61,129,0.08);
+    border: 1px solid rgba(255,61,129,0.4);
+    color: #ffb3cd;
+  }
+
+  .msg.error .tag {
+    display: block;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    color: var(--magenta);
+    margin-bottom: 4px;
+  }
+
+  .msg.system {
+    align-self: center;
+    background: none;
+    border: none;
+    color: var(--dim);
+    font-size: 11px;
+    letter-spacing: 1px;
+    font-family: 'Orbitron', sans-serif;
+    text-transform: uppercase;
+  }
+
+  .inputbar {
+    display: flex;
+    gap: 10px;
+    padding: 14px;
+    border-top: 1px solid var(--panel-edge);
+  }
+
+  .inputbar input {
+    flex: 1;
+    background: #060a10;
+    border: 1px solid var(--panel-edge);
+    border-radius: 3px;
+    color: var(--text);
+    font-family: 'Chakra Petch', sans-serif;
+    font-size: 14px;
+    padding: 12px 14px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .inputbar input:focus {
+    border-color: var(--cyan);
+    box-shadow: 0 0 0 1px rgba(77,243,255,0.3);
+  }
+
+  .inputbar button {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 12px;
+    letter-spacing: 1.5px;
+    background: var(--cyan);
+    color: #06121a;
+    border: none;
+    border-radius: 3px;
+    padding: 0 20px;
+    cursor: pointer;
+    font-weight: 700;
+    transition: filter 0.15s, transform 0.1s;
+  }
+
+  .inputbar button:hover { filter: brightness(1.15); }
+  .inputbar button:active { transform: scale(0.96); }
+  .inputbar button:disabled {
+    background: var(--panel-edge);
+    color: var(--dim);
+    cursor: not-allowed;
+  }
+</style>
+</head>
+<body>
+
+<div class="terminal">
+  <div class="titlebar">
+    <div class="name">KEY API congnghe247</div>
+    <div class="status-pill checking" id="statusPill">
+      <div class="dot"></div>
+      <div class="label" id="statusLabel">CHECKING...</div>
+    </div>
+  </div>
+
+  <div class="log" id="log">
+    <div class="msg system">// bot lồn</div>
+  </div>
+
+  <div class="inputbar">
+    <input id="input" type="text" placeholder="Nhập key..." autocomplete="off" />
+    <button id="sendBtn" onclick="send()">GỬI ĐI THẰNG LỒN</button>
+  </div>
+</div>
+
+<script>
+  const log = document.getElementById('log');
+  const input = document.getElementById('input');
+  const sendBtn = document.getElementById('sendBtn');
+  const statusPill = document.getElementById('statusPill');
+  const statusLabel = document.getElementById('statusLabel');
+
+  function addMsg(text, type) {
+    const div = document.createElement('div');
+    div.className = 'msg ' + type;
+    if (type === 'error') {
+      div.innerHTML = '<span class="tag">// LỖI HỆ THỐNG</span>' + text;
+    } else {
+      div.textContent = text;
+    }
+    log.appendChild(div);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function setStatus(state, label) {
+    statusPill.className = 'status-pill ' + state;
+    statusLabel.textContent = label;
+  }
+
+  async function checkKey() {
+    setStatus('checking', 'ĐANG KIỂM TRA...');
+    try {
       const res = await fetch('/api/chat', {
         method: 'POST',
-        headers: {'Content-Type': 'application/json'},
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: 'ping' })
+      });
+      const data = await res.json();
+      if (data.ok) {
+        setStatus('online', 'API KEY: HỢP LỆ');
+        addMsg('Kết nối thành công. Hệ thống sẵn sàng.', 'system');
+      } else {
+        setStatus('offline', 'API KEY: SAI');
+        addMsg(data.message || 'API key không hợp lệ.', 'error');
+      }
+    } catch (e) {
+      setStatus('offline', 'MẤT KẾT NỐI');
+      addMsg('Không thể kết nối tới máy chủ.', 'error');
+    }
+  }
+
+  async function send() {
+    const message = input.value.trim();
+    if (!message) return;
+
+    addMsg(message, 'user');
+    input.value = '';
+    sendBtn.disabled = true;
+
+    try {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message })
       });
       const data = await res.json();
-      document.getElementById('result').innerText = data.content?.[0]?.text || JSON.stringify(data);
+
+      if (data.ok) {
+        setStatus('online', 'API KEY: HỢP LỆ');
+        addMsg(data.text, 'bot');
+      } else {
+        setStatus('offline', 'API KEY: SAI');
+        addMsg(data.message || 'Yêu cầu thất bại.', 'error');
+      }
+    } catch (e) {
+      addMsg('Lỗi kết nối tới máy chủ rồi thằng ngu (vdon trả lời bạn).', 'error');
+    } finally {
+      sendBtn.disabled = false;
+      input.focus();
     }
-  </script>
+  }
+
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') send();
+  });
+
+  checkKey();
+</script>
+
 </body>
 </html>
