@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html>
+<body>
+  <input id="msg" placeholder="Nhập tin nhắn..." />
+  <button onclick="send()">Gửi</button>
+  <p id="result"></p>
+
+  <script>
+    async function send() {
+      const message = document.getElementById('msg').value;
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ message })
+      });
+      const data = await res.json();
+      document.getElementById('result').innerText = data.content?.[0]?.text || JSON.stringify(data);
+    }
+  </script>
+</body>
+</html>
