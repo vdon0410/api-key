@@ -21,8 +21,11 @@ export default async function handler(req, res) {
     });
 
     const data = await response.json();
-    res.status(200).json(data);
+
+    if (data.error) {
+      return res.status(response.status).json({ ok: false, message: data.error.message });
+    }
+
+    res.status(200).json({ ok: true, text: data.content[0].text });
   } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-}
+    res.status(500).json({ ok: false, message: "Lỗi server, thử lại sau" });
